@@ -20,8 +20,8 @@ Handbook upload (form) → Extract handbook text (PDF) → Split into clauses �
 Supplier upload (form) → Extract document text (PDF) → Split into sections → Find policy clauses (vector search) → Collect matches → Check each section (Amazon Nova Lite) → Build report → Show report
 
 - Each supplier section is matched to its closest policy clauses
-- If **no clause reaches a similarity score of 0.20**, the section is marked **Unclear** and the model is not asked to guess
-- Nova Lite judges each section against its matched clause and gives a verdict, the clause ID and a reason
+- Nova Lite (temperature 0) judges each section against the clauses that passed and returns a verdict, the one clause ID that decides it, and a reason
+- If **no clause reaches a similarity score of 0.20**, the section is marked **Unclear** whatever the model says. The same code also forces Unclear if the model cites a clause that wasn't retrieved, gives a verdict without a clause, or its reply can't be read
 - **Overall verdict:** any non-compliant line makes the supplier NON-COMPLIANT; otherwise any unclear line means NEEDS REVIEW; only all-compliant is COMPLIANT
 
 ## Results (3 test suppliers)
@@ -30,10 +30,14 @@ Supplier upload (form) → Extract document text (PDF) → Split into sections �
 |---|---|---|---|---|
 | CloudNest Hosting | 10 | 0 | 0 | **COMPLIANT** |
 | QuickShip Couriers | 1 | 8 | 0 | **NON-COMPLIANT** |
-| BrightDesk Software (handbook v3.1) | 0 | 1 | 6 | **NON-COMPLIANT** |
-| BrightDesk Software (handbook v3.2) | 1 | 0 | 6 | **NEEDS REVIEW** |
+| BrightDesk (handbook v3.1) | 0 | 1 | 6 | **NON-COMPLIANT** |
+| BrightDesk (handbook v3.2) | 1 | 0 | 6 | **NEEDS REVIEW** |
 
 QuickShip's failures included data stored in Dallas, USA (DATA-2.1), shared portal accounts (SEC-3.3), subcontracting without consent (CON-6.3) and keeping data for 7 years instead of deleting it within 30 days (DATA-2.3).
+
+The proposal is from BrightDesk Facilities Ltd; the report shows "BrightDesk Software Ltd" because that is the name typed into the form.
+
+A full check took 5 to 8 seconds of n8n run time per supplier.
 
 ## Finding 1: an ambiguous rule produced a wrong verdict, and clearer wording fixed it
 
@@ -44,7 +48,7 @@ BrightDesk offers a rolling monthly contract that either party can cancel with *
 | v3.1 | "...end the contract for any reason with no more than 90 days' written notice." | Non-compliant |
 | v3.2 | "...The notice period must be 90 days or shorter; any shorter notice period, such as one month, is compliant." | **Compliant** |
 
-One month **was** within "no more than 90 days", so the first verdict was the model's mistake. It most likely read 90 days as a requirement rather than a maximum. Nothing about the model or the prompt changed between runs: procurement clarified the clause, the handbook was ingested again (clearing v3.1), and the verdict became correct.
+One month **was** within "no more than 90 days", so the first verdict was the model's mistake. Nova Lite still marked it non-compliant even though its prompt says a value equal to or smaller than a maximum is allowed. Temperature was 0, and the only change between the two runs was the handbook. It most likely read 90 days as a requirement rather than a maximum. Procurement clarified the clause, the handbook was ingested again (clearing v3.1), and the verdict became correct.
 
 **In RAG, the quality of the answer depends on the quality of the source document.** It is also why a person reviews every non-compliant line.
 
@@ -114,6 +118,7 @@ The vector store is n8n's in-memory Simple Vector Store, so there was **no AWS v
 - **A persistent vector store:** the in-memory store is lost whenever n8n restarts, so the handbook would have to be ingested again
 - **Close retrieval gaps at the source:** add plain-language keywords to each clause, then use hybrid search so those exact words are matched
 - **No long-lived keys:** run n8n inside AWS with an IAM role, so it uses short-lived credentials instead of access keys
+- **Report every broken requirement:** each section cites one deciding clause and gives one reason, so QuickShip's Term section showed only the first of three breaches of CON-6.1 (a 36-month term where 24 is the maximum, 36-month renewals where 12 is the maximum, and 180 days' notice where 60 is the maximum)
 - **Version every verdict:** record which handbook version each report used, so a decision can be traced
 - **Test ambiguous clauses on purpose:** run suppliers whose terms sit right on a boundary (exactly 90 days, one day over)
 
