@@ -20,7 +20,7 @@ Handbook upload (form) → Extract handbook text (PDF) → Split into clauses �
 Supplier upload (form) → Extract document text (PDF) → Split into sections → Find policy clauses (vector search) → Collect matches → Check each section (Amazon Nova Lite) → Build report → Show report
 
 - Each supplier section is matched to its closest policy clauses
-- If **no clause is close enough**, the section is marked **Unclear** and the model is not asked to guess
+- If **no clause reaches a similarity score of 0.20**, the section is marked **Unclear** and the model is not asked to guess
 - Nova Lite judges each section against its matched clause and gives a verdict, the clause ID and a reason
 - **Overall verdict:** any non-compliant line makes the supplier NON-COMPLIANT; otherwise any unclear line means NEEDS REVIEW; only all-compliant is COMPLIANT
 
@@ -48,11 +48,27 @@ One month **was** within "no more than 90 days", so the first verdict was the mo
 
 **In RAG, the quality of the answer depends on the quality of the source document.** It is also why a person reviews every non-compliant line.
 
+One caveat: the v3.2 wording names the one-month case directly. So this shows that source quality matters; it does not show that the checker now handles ambiguous clauses in general.
+
 ## Finding 2: a retrieval gap, caught by the "Unclear" safety net
 
-BrightDesk's Section 2 says reception staff record **visitor names and car registrations** in a "secure cloud system", with no location given. That is personal data, so the data-location rule (DATA-2.1, UK or EEA only) applies. But the vector search found **no clause close enough** and marked it Unclear.
+BrightDesk's Section 2 says reception staff record **visitor names and car registrations** in a "secure cloud system", with no location given. That is personal data, so the data-location rule (DATA-2.1, UK or EEA only) applies. But no clause reached the 0.20 similarity cut-off, so the section was marked Unclear.
 
 The words "visitor names" and "car registrations" don't resemble the clause's wording ("Harbourline personal data"), so the meaning-based search missed the link. The result was still safe, because Unclear goes to a person rather than to a guess, but the reviewer has to spot the data-location question themselves.
+
+**The fix belongs in the source:** add plain-language keywords to the clause, for example "visitor records, names, car registrations" on DATA-2.1. Hybrid search, which also matches exact words, would then connect the section to the rule.
+
+**The other five Unclear sections in BrightDesk's report:**
+
+| Section | Clause cited | What happened |
+|---|---|---|
+| 1. Services (cleaning, reception, plant care) | none | Genuinely not covered: no clause is about on-site services |
+| 3. Security ("industry-standard practices") | none | Partly a miss: SEC-3.1 (certification) and SEC-3.3 (MFA) apply, since visitor data is stored in a cloud system. Unclear is the right verdict because the section is vague, but no clause was cited |
+| 4. Insurance (no amounts given) | INS-5.1 | Correct clause; Unclear because the amounts are missing |
+| 5. Payment ("terms to be agreed") | FIN-4.1 | Correct clause; Unclear because there are no terms to check |
+| 6. Uniforms and parking | none | Genuinely not covered |
+
+So of BrightDesk's six Unclear sections, two were genuinely outside the handbook, two were correct verdicts on vague supplier text, one was a partial miss (Security) and one a clear retrieval miss (Visitor data).
 
 ## Screenshots
 
@@ -87,6 +103,7 @@ The words "visitor names" and "car registrations" don't resemble the clause's wo
 - **Unclear instead of a guess:** when nothing matches closely enough, the section goes to a person
 - **The overall verdict leans cautious:** a single non-compliant line fails the supplier, and any unclear line needs review
 - **Every line cites its clause:** a reviewer can check the exact rule behind each verdict
+- **Least-privilege AWS access:** n8n used a dedicated IAM user with an inline policy that allows only Bedrock calls to Amazon Nova Lite and Amazon Titan Embeddings, only in eu-west-2, and has no console access. n8n needs access keys to authenticate, so keys were issued; the user and its keys were deleted when the project ended
 
 ## Cost
 
@@ -95,7 +112,8 @@ The vector store is n8n's in-memory Simple Vector Store, so there was **no AWS v
 ## What I'd change for production
 
 - **A persistent vector store:** the in-memory store is lost whenever n8n restarts, so the handbook would have to be ingested again
-- **Close retrieval gaps:** add plain-language keywords to each clause (for example "visitor records, car registrations" on DATA-2.1), or use hybrid search
+- **Close retrieval gaps at the source:** add plain-language keywords to each clause, then use hybrid search so those exact words are matched
+- **No long-lived keys:** run n8n inside AWS with an IAM role, so it uses short-lived credentials instead of access keys
 - **Version every verdict:** record which handbook version each report used, so a decision can be traced
 - **Test ambiguous clauses on purpose:** run suppliers whose terms sit right on a boundary (exactly 90 days, one day over)
 
