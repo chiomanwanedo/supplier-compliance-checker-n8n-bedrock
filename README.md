@@ -1,6 +1,6 @@
 # Supplier Compliance Checker (n8n + Amazon Bedrock RAG)
 
-A procurement officer uploads a supplier's contract or proposal as a PDF. Each section is matched against the company's policy handbook and judged **Compliant**, **Non-compliant** or **Unclear**, with the policy clause and a one-line reason. The report is an automated first check: a person reviews every non-compliant and unclear line before a decision.
+A procurement officer uploads a supplier's contract or proposal as a PDF. Each section is matched against the company's policy handbook and judged **Compliant**, **Non-compliant** or **Unclear**, with the policy clause and a one-line reason. The report is an automated first check: a person reviews every non-compliant and unclear line, and spot-checks some compliant ones, before a decision.
 
 Built for Harbourline Freight, a fictional delivery company.
 
@@ -119,6 +119,7 @@ The vector store is n8n's in-memory Simple Vector Store, so there was **no AWS v
 - **Close retrieval gaps at the source:** add plain-language keywords to each clause, then use hybrid search so those exact words are matched
 - **No long-lived keys:** run n8n inside AWS with an IAM role, so it uses short-lived credentials instead of access keys
 - **Report every broken requirement:** each section cites one deciding clause and gives one reason, so QuickShip's Term section showed only the first of three breaches of CON-6.1 (a 36-month term where 24 is the maximum, 36-month renewals where 12 is the maximum, and 180 days' notice where 60 is the maximum)
+- **Human review of compliant lines too:** nothing asks a person to check a Compliant verdict, so a wrong "compliant" would go unseen. All 10 CloudNest verdicts were right, but that is a small sample, so a reviewer should spot-check some compliant lines
 - **Version every verdict:** record which handbook version each report used, so a decision can be traced
 - **Test ambiguous clauses on purpose:** run suppliers whose terms sit right on a boundary (exactly 90 days, one day over)
 
