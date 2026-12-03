@@ -2,7 +2,7 @@
 
 A procurement officer uploads a supplier's contract or proposal as a PDF. Each section is matched against the company's policy handbook and judged **Compliant**, **Non-compliant** or **Unclear**, with the policy clause and a one-line reason. The report is an automated first check: a person reviews every non-compliant and unclear line before a decision.
 
-Built as part of Cloudboosta's *AI-Native Cloud* programme (Week 3 assignment), for Harbourline Freight, a fictional delivery company.
+Built for Harbourline Freight, a fictional delivery company.
 
 ## How it works
 
@@ -101,7 +101,7 @@ The vector store is n8n's in-memory Simple Vector Store, so there was **no AWS v
 
 ## Note
 
-The lab's workflows, handbook and supplier documents are Cloudboosta's lab material, so this repo shares my results, analysis and screenshots rather than the files themselves. All AWS resources and n8n workflows were deleted after the lab.
+The workflow design, handbook and supplier documents come from Cloudboosta's AI-Native Cloud programme, so this repo shares my results, analysis and screenshots rather than the files themselves. All AWS resources and n8n workflows were deleted afterwards.
 
 ## Skills
 
